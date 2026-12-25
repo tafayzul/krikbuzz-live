@@ -2,8 +2,8 @@
 
 A real-time full-stack cricket match centre built with **React + Vite + Tailwind CSS**, **Node.js + Express + WebSockets (`ws`)**, **PostgreSQL (Neon)**, and **Google Gemini API (free tier)** on a strict **₹0 budget**.
 
-> **Live Demo:** `https://krikbuzz-live-rosy.vercel.app` *(add after deployment)*  
-> **Backend API:** `https://krikbuzz-live-i29g.onrender.com/api/health` *(add after deployment)*  
+> **Live Demo:** `https://krikbuzz-live-rosy.vercel.app` 
+> **Backend API:** `https://krikbuzz-live-i29g.onrender.com/api/health`
 > **Match ID:** `demo`
 
 ---
