@@ -4,12 +4,23 @@ import { formatBall } from './lib/cricket.js';
 
 // Map of matchId -> Set of client state objects
 const rooms = new Map();
+let onClientConnectHook = null;
+
+export function setOnClientConnect(fn) {
+  onClientConnectHook = fn;
+}
 
 function getRoom(matchId) {
   if (!rooms.has(matchId)) {
     rooms.set(matchId, new Set());
   }
   return rooms.get(matchId);
+}
+
+function sendRaw(ws, serialized) {
+  if (ws.readyState === WebSocket.OPEN) {
+    ws.send(serialized);
+  }
 }
 
 function sendJson(ws, payload) {
@@ -26,8 +37,10 @@ export function broadcast(matchId, payload) {
   const room = rooms.get(matchId);
   if (!room) return;
 
+  // Serialize once instead of once per client (faster for 50+ fans!)
+  const serialized = JSON.stringify(payload);
   for (const client of room) {
-    sendJson(client.ws, payload);
+    sendRaw(client.ws, serialized);
   }
 }
 
@@ -36,6 +49,7 @@ export function broadcastBall(matchId, ball) {
   if (!room) return;
 
   const message = { type: 'ball', ...ball, replayed: false };
+  const serialized = JSON.stringify(message);
 
   for (const client of room) {
     if (client.replaying) {
@@ -43,7 +57,7 @@ export function broadcastBall(matchId, ball) {
       client.buffer.push(message);
     } else if (ball.seq > client.lastSentSeq) {
       client.lastSentSeq = ball.seq;
-      sendJson(client.ws, message);
+      sendRaw(client.ws, serialized);
     }
   }
 }
@@ -69,6 +83,15 @@ export function attachWebSocketServer(httpServer) {
     const room = getRoom(matchId);
     room.add(client);
 
+    // Auto-start demo simulator whenever a viewer or test connects (still pauses after 10m idle!)
+    if (typeof onClientConnectHook === 'function') {
+      try {
+        onClientConnectHook(matchId);
+      } catch (err) {
+        console.error('onClientConnect hook error:', err.message);
+      }
+    }
+
     ws.on('pong', () => {
       client.isAlive = true;
     });
@@ -89,7 +112,7 @@ export function attachWebSocketServer(httpServer) {
         `SELECT * FROM balls
          WHERE match_id = $1 AND seq > $2
          ORDER BY seq ASC
-         LIMIT 500`,
+         LIMIT 1000`,
         [matchId, since]
       );
 

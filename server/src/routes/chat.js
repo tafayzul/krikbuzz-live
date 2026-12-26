@@ -52,6 +52,7 @@ router.get('/:id/chat', async (req, res) => {
       userName: row.user_name,
       userRole: row.user_role,
       message: row.message,
+      text: row.message,
       createdAt: row.created_at,
     }));
 
@@ -62,11 +63,11 @@ router.get('/:id/chat', async (req, res) => {
   }
 });
 
-// POST /api/matches/:id/chat
+// POST /api/matches/:id/chat (accepts { text } per contract, or { message })
 router.post('/:id/chat', requireAuth, async (req, res) => {
   try {
     const matchId = req.params.id;
-    const message = String(req.body?.message || '').trim();
+    const message = String(req.body?.text ?? req.body?.message ?? '').trim();
 
     if (!message || message.length > 300) {
       return res.status(400).json({
@@ -79,7 +80,7 @@ router.post('/:id/chat', requireAuth, async (req, res) => {
       return res.status(404).json({ error: 'Match not found' });
     }
 
-    // Count attempts BEFORE calling Gemini so spammers can't burn our free AI quota
+    // Count attempts BEFORE calling Gemini so spammers can't burn free AI quota
     if (!checkRateLimit(req.user.id)) {
       return res.status(429).json({
         error: 'Rate limit exceeded: maximum 5 messages per 10 seconds',
@@ -110,6 +111,7 @@ router.post('/:id/chat', requireAuth, async (req, res) => {
       userName: req.user.name,
       userRole: req.user.role,
       message: row.message,
+      text: row.message,
       createdAt: row.created_at,
     };
 

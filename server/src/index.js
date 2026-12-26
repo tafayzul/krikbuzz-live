@@ -9,8 +9,8 @@ import predictionRoutes from './routes/predictions.js';
 import chatRoutes from './routes/chat.js';
 import askRoutes from './routes/ask.js';
 import extrasRoutes from './routes/extras.js';
-import { attachWebSocketServer, broadcast } from './ws.js';
-import { setSimulatorHooks } from './simulator.js';
+import { attachWebSocketServer, broadcast, setOnClientConnect } from './ws.js';
+import { setSimulatorHooks, startSimulator } from './simulator.js';
 import { scoreCompletedOver } from './lib/predictions.js';
 import { generateBallCommentary } from './lib/ai.js';
 
@@ -67,6 +67,14 @@ async function handleBallCommentary(ball) {
 setSimulatorHooks({
   onOverComplete: scoreCompletedOver,
   onBallEmitted: handleBallCommentary,
+});
+
+// Ensure the demo match is always live whenever any viewer or test connects via WebSocket
+// (still auto-pauses after 10 minutes with 0 viewers to save Neon free-tier CU-hours!)
+setOnClientConnect((matchId) => {
+  if (matchId === 'demo') {
+    startSimulator('demo');
+  }
 });
 
 const server = http.createServer(app);

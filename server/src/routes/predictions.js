@@ -7,7 +7,7 @@ import { broadcast } from '../ws.js';
 
 const router = express.Router();
 
-// POST /api/matches/:id/predictions
+// POST /api/matches/:id/predictions (accepts { innings, over, bucket } or { overNumber, bucket })
 router.post('/:id/predictions', requireAuth, async (req, res) => {
   try {
     const matchId = req.params.id;
@@ -28,6 +28,22 @@ router.post('/:id/predictions', requireAuth, async (req, res) => {
       return res.status(404).json({ error: 'Match not found' });
     }
 
+    const rawInnings = req.body?.innings;
+    const targetInnings =
+      rawInnings === undefined || rawInnings === null || rawInnings === ''
+        ? match.innings
+        : Number.parseInt(String(rawInnings), 10);
+
+    if (!Number.isInteger(targetInnings) || targetInnings < 1) {
+      return res.status(400).json({ error: 'innings must be a positive integer' });
+    }
+
+    if (targetInnings < match.innings) {
+      return res.status(409).json({
+        error: `Innings ${targetInnings} has already finished and is locked`,
+      });
+    }
+
     const currentOver = Math.floor(match.legal_balls / 6) + 1;
 
     // Lock an over as soon as ANY delivery (including wide/no-ball) has been bowled in it
@@ -40,35 +56,39 @@ router.post('/:id/predictions', requireAuth, async (req, res) => {
     const currentOverStarted = startedRes.rowCount > 0;
     const nextOpenOver = currentOverStarted ? currentOver + 1 : currentOver;
 
-    const rawOver = req.body?.overNumber;
+    const rawOver = req.body?.over ?? req.body?.overNumber;
     const targetOver =
       rawOver === undefined || rawOver === null || rawOver === ''
-        ? nextOpenOver
+        ? targetInnings === match.innings
+          ? nextOpenOver
+          : 1
         : Number.parseInt(String(rawOver), 10);
 
     if (!Number.isInteger(targetOver) || targetOver < 1 || targetOver > match.total_overs) {
       return res.status(400).json({
-        error: `overNumber must be between 1 and ${match.total_overs}`,
+        error: `over must be between 1 and ${match.total_overs}`,
       });
     }
 
-    if (targetOver < currentOver) {
-      return res.status(409).json({
-        error: `Over ${targetOver} has already finished and is locked`,
-      });
-    }
+    if (targetInnings === match.innings) {
+      if (targetOver < currentOver) {
+        return res.status(409).json({
+          error: `Over ${targetOver} has already finished and is locked`,
+        });
+      }
 
-    if (targetOver === currentOver && currentOverStarted) {
-      return res.status(409).json({
-        error: `Over ${targetOver} has already started — predictions are locked`,
-      });
+      if (targetOver === currentOver && currentOverStarted) {
+        return res.status(409).json({
+          error: `Over ${targetOver} has already started — predictions are locked`,
+        });
+      }
     }
 
     const insertRes = await query(
       `INSERT INTO predictions (match_id, user_id, innings, over_number, bucket)
        VALUES ($1, $2, $3, $4, $5)
        RETURNING id, match_id, innings, over_number, bucket, created_at`,
-      [matchId, req.user.id, match.innings, targetOver, bucket]
+      [matchId, req.user.id, targetInnings, targetOver, bucket]
     );
 
     // Broadcast live crowd poll percentages to everyone watching
@@ -83,6 +103,7 @@ router.post('/:id/predictions', requireAuth, async (req, res) => {
         id: row.id,
         matchId: row.match_id,
         innings: row.innings,
+        over: row.over_number,
         overNumber: row.over_number,
         bucket: row.bucket,
         createdAt: row.created_at,
