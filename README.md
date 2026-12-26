@@ -2,8 +2,12 @@
 
 A real-time full-stack cricket match centre built with **React + Vite + Tailwind CSS**, **Node.js + Express + WebSockets (`ws`)**, **PostgreSQL (Neon)**, and **Google Gemini API (free tier)** on a strict **₹0 budget**.
 
-> **Live Demo:** `https://krikbuzz-live-rosy.vercel.app` 
-> **Backend API:** `https://krikbuzz-live-i29g.onrender.com/api/health`
+> **Live Demo:** [https://krikbuzz-live-rosy.vercel.app](https://krikbuzz-live-rosy.vercel.app)
+>
+> **Backend API (Health Check):** [https://krikbuzz-live-i29g.onrender.com/api/health](https://krikbuzz-live-i29g.onrender.com/api/health)
+>
+> **Architecture Docs:** [ARCHITECTURE.md](./ARCHITECTURE.md)
+>
 > **Match ID:** `demo`
 
 ---
@@ -66,6 +70,32 @@ Additional read helpers: `GET /api/matches/:id/chat`, `GET /api/matches/:id/scor
 
 ---
 
+## Environment Variables
+
+Templates are committed as `server/.env.example` and `client/.env.example` (real `.env` files are ignored via `.gitignore`).
+
+### Backend (`server/.env`)
+| Variable | Purpose |
+|---|---|
+| `PORT` | Server port locally (`5000`); auto-assigned on Render |
+| `CLIENT_ORIGIN` | Allowed frontend origin for CORS (e.g. `https://krikbuzz-live-rosy.vercel.app`) |
+| `DATABASE_URL` | Neon PostgreSQL connection string (`?sslmode=require`) |
+| `JWT_SECRET` | Random secret key for signing JWT tokens |
+| `JWT_EXPIRES_IN` | Token lifetime (e.g. `7d` or `30d`) |
+| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Used only by `npm run seed:admin` |
+| `GEMINI_API_KEY` | Google AI Studio API key (free tier) |
+| `GEMINI_MODEL` | Model ID (`gemini-3.5-flash-lite`) |
+| `AI_COMMENTARY_COOLDOWN_MS` | Minimum ms between Gemini commentary calls (`15000`) |
+| `NODE_VERSION` | Pinned on Render (`26.15.1`) |
+
+### Frontend (`client/.env`)
+| Variable | Purpose |
+|---|---|
+| `VITE_API_URL` | Backend base URL (`https://krikbuzz-live-i29g.onrender.com`) |
+| `VITE_WS_URL` | WebSocket base URL (`wss://krikbuzz-live-i29g.onrender.com`) |
+
+---
+
 ## Local Setup (Windows PowerShell)
 
 ### 1. Backend (`server/`)
@@ -87,7 +117,7 @@ npm install
 Copy-Item .env.example .env
 npm run dev
 ```
-Open `http://localhost:5173`.
+Open http://localhost:5173.
 
 ### 3. Run Automated Tests
 ```powershell
@@ -97,9 +127,17 @@ npm test
 
 ---
 
+## Deployment (₹0 Stack)
+1. **Neon PostgreSQL:** Create a free project (Singapore region) and run `npm run migrate` + `npm run seed:admin` locally against `DATABASE_URL`.
+2. **Render Web Service:** Connect this repo with Root Directory `server`, Build Command `npm install`, Start Command `npm start`, Instance Type **Free**, and add the backend environment variables (excluding `PORT`).
+3. **Vercel Hobby:** Import this repo with Root Directory `client`, Framework Preset `Vite`, and set `VITE_API_URL` (`https://...`) and `VITE_WS_URL` (`wss://...`).
+4. **CORS Sync:** Set `CLIENT_ORIGIN` on Render to your exact Vercel production URL (no trailing slash).
+
+---
+
 ## Test Accounts
 - **Fan account:** Create any account instantly via **Sign up** (always assigned `fan`).
-- **Admin account (local/deployed):** Seeded via `npm run seed:admin` using `ADMIN_EMAIL` / `ADMIN_PASSWORD` from environment variables. (Never commit real admin passwords to GitHub.)
+- **Admin account (local/deployed):** Seeded via `npm run seed:admin` using `ADMIN_EMAIL` / `ADMIN_PASSWORD` from environment variables. Admin credentials are kept private (shared only in the evaluation submission form, never committed to GitHub).
 
 ---
 
