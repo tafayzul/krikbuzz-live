@@ -45,7 +45,7 @@ export const api = {
     }),
   submitPrediction: (matchId, payload, token) =>
     apiRequest(`/api/matches/${encodeURIComponent(matchId)}/predictions`, {
-      method: POST,
+      method: 'POST',
       body: payload,
       token,
     }),
@@ -55,7 +55,7 @@ export const api = {
   sendChat: (matchId, message, token) =>
     apiRequest(`/api/matches/${encodeURIComponent(matchId)}/chat`, {
       method: 'POST',
-      body: { message },
+      body: { text: message },
       token,
     }),
   askMatch: (matchId, question) =>
